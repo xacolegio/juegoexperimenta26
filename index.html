@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Experimento Velas - Colegio Trafalgar</title>
+    <!-- Tailwind CSS para el diseño -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- React y Babel para que el navegador entienda el código -->
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <!-- Iconos Lucide -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+    </style>
+</head>
+<body class="bg-slate-950 text-white overflow-x-hidden">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useRef, useEffect } = React;
+
+        function App() {
+            const [activeFreq, setActiveFreq] = useState(null);
+            const [isPlaying, setIsPlaying] = useState(false);
+            
+            const audioCtxRef = useRef(null);
+            const oscillatorRef = useRef(null);
+            const gainNodeRef = useRef(null);
+
+            const frequencies = [
+                { id: 'dragon', name: 'El Dragón', hz: 55, emoji: '🐉', color: 'bg-red-600 hover:bg-red-700', textColor: 'text-red-100' },
+                { id: 'trueno', name: 'El Trueno', hz: 100, emoji: '⚡', color: 'bg-yellow-500 hover:bg-yellow-600', textColor: 'text-yellow-100' },
+                { id: 'quevedo', name: 'El Cantante', hz: 400, emoji: '🎤', color: 'bg-purple-600 hover:bg-purple-700', textColor: 'text-purple-100' },
+                { id: 'mosquito', name: 'El Mosquito', hz: 1000, emoji: '🦟', color: 'bg-emerald-500 hover:bg-emerald-600', textColor: 'text-emerald-100' }
+            ];
+
+            const stopAudio = () => {
+                if (oscillatorRef.current && gainNodeRef.current) {
+                    const ctx = audioCtxRef.current;
+                    gainNodeRef.current.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.05);
+                    setTimeout(() => {
+                        if (oscillatorRef.current) {
+                            oscillatorRef.current.stop();
+                            oscillatorRef.current.disconnect();
+                            oscillatorRef.current = null;
+                        }
+                    }, 60);
+                }
+                setIsPlaying(false);
+                setActiveFreq(null);
+            };
+
+            const playFrequency = (hz, id) => {
+                if (isPlaying && activeFreq === id) {
+                    stopAudio();
+                    return;
+                }
+                if (oscillatorRef.current) {
+                    oscillatorRef.current.stop();
+                    oscillatorRef.current.disconnect();
+                }
+                if (!audioCtxRef.current) {
+                    audioCtxRef.current = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                const ctx = audioCtxRef.current;
+                if (ctx.state === 'suspended') ctx.resume();
+
+                const osc = ctx.createOscillator();
+                const gainNode = ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(hz, ctx.currentTime);
+                gainNode.gain.setValueAtTime(0, ctx.currentTime);
+                gainNode.gain.linearRampToValueAtTime(1, ctx.currentTime + 0.05);
+                osc.connect(gainNode);
+                gainNode.connect(ctx.destination);
+                osc.start();
+                oscillatorRef.current = osc;
+                gainNodeRef.current = gainNode;
+                setIsPlaying(true);
+                setActiveFreq(id);
+            };
+
+            return (
+                <div className="min-h-screen flex flex-col items-center justify-between py-8 px-6">
+                    <div className="w-full max-w-md space-y-6">
+                        <div className="flex justify-between items-center">
+                            <div className="flex items-center gap-2 text-[10px] font-black text-emerald-400 bg-emerald-400/10 px-3 py-1 rounded-full border border-emerald-400/20 tracking-widest uppercase">
+                                <div className="w-2 h-2 bg-emerald-400 rounded-full animate-pulse"></div>
+                                Experimenta 2026
+                            </div>
+                        </div>
+
+                        <div className="flex flex-col items-center bg-white/5 p-8 rounded-[2.5rem] border border-white/10 backdrop-blur-md shadow-2xl relative">
+                            <div className="bg-white p-3 rounded-2xl mb-6 shadow-xl transform -rotate-1 flex items-center justify-center overflow-hidden w-48 h-24">
+                                <img 
+                                    src="logo-colegio-trafalgar.webp" 
+                                    alt="Logo Colegio" 
+                                    className="max-w-full max-h-full object-contain"
+                                    onError={(e) => {
+                                        e.target.style.display = 'none';
+                                        e.target.parentNode.innerHTML = '<div class="text-slate-300 flex flex-col items-center uppercase font-black text-xs text-center leading-tight">Colegio<br/>Trafalgar</div>';
+                                    }}
+                                />
+                            </div>
+
+                            <h1 className="text-3xl font-black tracking-tighter italic uppercase text-white leading-none text-center px-2">
+                                ¿Quién es mejor para <span className="text-emerald-500 underline decoration-emerald-500/20">apagar velas?</span>
+                            </h1>
+                            <p className="text-slate-400 text-[11px] mt-5 leading-relaxed max-w-[300px] text-center font-medium opacity-80 uppercase tracking-tight">
+                                Elige el mejor sonido para apagar una vela, el de un dragón de película, el sonido de un trueno, un cantante pop, o el sonido de un agradable mosquito nocturno.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div className="max-w-md w-full grid grid-cols-2 gap-4 my-6">
+                        {frequencies.map((freq) => (
+                            <button
+                                key={freq.id}
+                                onClick={() => playFrequency(freq.hz, freq.id)}
+                                className={`relative flex flex-col items-center justify-center p-6 rounded-[2.5rem] transition-all duration-300 shadow-xl border-b-4 active:border-b-0 active:translate-y-1 ${freq.color} border-black/30 ${activeFreq === freq.id ? 'ring-4 ring-white scale-105 z-10' : 'opacity-90'}`}
+                            >
+                                <span className="text-5xl mb-3 drop-shadow-2xl select-none">{freq.emoji}</span>
+                                <span className="font-black text-lg uppercase tracking-tighter italic leading-none">{freq.name}</span>
+                                <span className={`text-[10px] font-bold uppercase tracking-widest ${freq.textColor} opacity-80 mt-2`}>
+                                    {freq.hz} HZ
+                                </span>
+                            </button>
+                        ))}
+                    </div>
+
+                    <div className="max-w-md w-full space-y-6 text-center">
+                        <button
+                            onClick={stopAudio}
+                            disabled={!isPlaying}
+                            className={`w-full flex items-center justify-center gap-4 py-6 rounded-3xl font-black text-xl transition-all border-b-4 ${isPlaying ? 'bg-white text-slate-900 border-slate-300 animate-pulse' : 'bg-slate-900 text-slate-700 border-slate-800 opacity-50'}`}
+                        >
+                            {isPlaying ? 'DETENER SONIDO' : 'ELIGE TU OPCIÓN'}
+                        </button>
+                        <p className="text-[9px] font-black tracking-[0.4em] uppercase opacity-40">Experimenta • 2026</p>
+                    </div>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
